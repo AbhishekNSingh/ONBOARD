@@ -18,16 +18,7 @@ const App = () => {
   }, [checkAuth]);
 
 
-  // useEffect(() => {
-  //   const onPageShow = (event) => {
-  //     if (event.persisted) {
-  //       checkAuth();
-  //     }
-  //   };
-
-  //   window.addEventListener("pageshow", onPageShow);
-  //   return () => window.removeEventListener("pageshow", onPageShow);
-  // }, [checkAuth]);
+  
 
 
   useEffect(() => {

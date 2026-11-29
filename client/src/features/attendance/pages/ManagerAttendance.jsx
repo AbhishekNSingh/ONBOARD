@@ -13,6 +13,7 @@ const choices = [
   { value: "leave", label: "Leave" },
 ];
 
+
 const ManagerAttendance = () => {
   const {
     team,

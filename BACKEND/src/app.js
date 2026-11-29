@@ -32,7 +32,7 @@ app.use(morgan("dev"));
 
 
 // ------  Routes    --------
-
+app.set("trust proxy", 2);
 
 app.get("/api/health", (req, res) => {
   const dbReady = mongoose.connection.readyState === 1; // 1 means connected

@@ -118,6 +118,11 @@ const UsersPage = () => {
     return (
         <div className="flex flex-col gap-6">
             <PageHeader title="Users" subtitle="Manage roles, teams and salaries" />
+            {notice && (
+                <p className="rounded-lg bg-ok-bg px-4 py-3 text-sm text-ok" role="status">
+                    {notice}
+                </p>
+            )}
 
             {loading && users.length > 0 && (
                 <p className="text-sm text-ink-muted" role="status">
