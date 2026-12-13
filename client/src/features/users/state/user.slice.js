@@ -1,9 +1,12 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
-import { getUsers, updateUserRole } from "../services/user.api";
+import {
+  getUsers,
+  updateUserRole,
+  assignUserManager,
+  setUserSalary,
+} from "../services/user.api";
 import { logout } from "../../auth/state/auth.slice";
 import { getErrorMessage } from "../../shared/utils/getErrorMessage";
-
-/* ---------- thunks ---------- */
 
 export const fetchUsers = createAsyncThunk(
   "users/fetchUsers",
@@ -17,20 +20,27 @@ export const fetchUsers = createAsyncThunk(
   }
 );
 
-export const changeUserRole = createAsyncThunk(
-  "users/changeUserRole",
-  async ({ id, role }, { dispatch, rejectWithValue }) => {
+// every change below does the same three things: call the server, reload the list, return the message
+const makeUserAction = (name, request) =>
+  createAsyncThunk(`users/${name}`, async (arg, { dispatch, rejectWithValue }) => {
     try {
-      const data = await updateUserRole(id, role);
-      dispatch(fetchUsers()); // other rows may have changed too, so reload
+      const data = await request(arg);
+      dispatch(fetchUsers());
       return data.message;
     } catch (err) {
       return rejectWithValue(getErrorMessage(err));
     }
-  }
-);
+  });
 
-/* ---------- slice ---------- */
+export const changeUserRole = makeUserAction("changeUserRole", ({ id, role }) =>
+  updateUserRole(id, role)
+);
+export const assignManager = makeUserAction("assignManager", ({ id, managerId }) =>
+  assignUserManager(id, managerId)
+);
+export const saveSalary = makeUserAction("saveSalary", ({ id, baseSalary }) =>
+  setUserSalary(id, baseSalary)
+);
 
 const initialState = {
   users: [],
@@ -61,20 +71,37 @@ const userSlice = createSlice({
       .addCase(fetchUsers.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload;
-      })
+      });
 
-      .addCase(changeUserRole.pending, (state, action) => {
+    // role and manager changes share one page-level error box
+    [changeUserRole, assignManager].forEach((thunk) => {
+      builder
+        .addCase(thunk.pending, (state, action) => {
+          state.updatingId = action.meta.arg.id;
+          state.actionError = null;
+        })
+        .addCase(thunk.fulfilled, (state) => {
+          state.updatingId = null;
+        })
+        .addCase(thunk.rejected, (state, action) => {
+          state.updatingId = null;
+          state.actionError = action.payload;
+        });
+    });
+
+    // salary has its own pop-up, which shows its own error, so no actionError here
+    builder
+      .addCase(saveSalary.pending, (state, action) => {
         state.updatingId = action.meta.arg.id;
-        state.actionError = null;
       })
-      .addCase(changeUserRole.fulfilled, (state) => {
+      .addCase(saveSalary.fulfilled, (state) => {
         state.updatingId = null;
       })
-      .addCase(changeUserRole.rejected, (state, action) => {
+      .addCase(saveSalary.rejected, (state) => {
         state.updatingId = null;
-        state.actionError = action.payload;
-      })
+      });
 
+    builder
       .addCase(logout.fulfilled, () => initialState)
       .addCase(logout.rejected, () => initialState);
   },

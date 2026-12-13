@@ -1,6 +1,12 @@
 import { useCallback } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { fetchUsers, changeUserRole, clearActionError } from "../state/user.slice";
+import {
+  fetchUsers,
+  changeUserRole,
+  assignManager,
+  saveSalary,
+  clearActionError,
+} from "../state/user.slice";
 
 export const useUsers = () => {
   const dispatch = useDispatch();
@@ -12,6 +18,16 @@ export const useUsers = () => {
 
   const changeRole = useCallback(
     (id, role) => dispatch(changeUserRole({ id, role })).unwrap(),
+    [dispatch]
+  );
+
+  const setManager = useCallback(
+    (id, managerId) => dispatch(assignManager({ id, managerId })).unwrap(),
+    [dispatch]
+  );
+
+  const updateSalary = useCallback(
+    (id, baseSalary) => dispatch(saveSalary({ id, baseSalary })).unwrap(),
     [dispatch]
   );
 
@@ -28,6 +44,8 @@ export const useUsers = () => {
     actionError,
     loadUsers,
     changeRole,
+    setManager,
+    updateSalary,
     resetActionError,
   };
 };
