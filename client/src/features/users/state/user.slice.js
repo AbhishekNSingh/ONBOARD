@@ -1,49 +1,79 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import {
   getUsers,
+  getManagerList,
   updateUserRole,
   assignUserManager,
   setUserSalary,
+  setUserLeaveQuota,
+  
 } from "../services/user.api";
 import { logout } from "../../auth/state/auth.slice";
 import { getErrorMessage } from "../../shared/utils/getErrorMessage";
 
 export const fetchUsers = createAsyncThunk(
   "users/fetchUsers",
+  async (params, { rejectWithValue }) => {
+    try {
+      const data = await getUsers(params);
+      return { users: data.users, pagination: data.pagination };
+    } catch (err) {
+      return rejectWithValue(getErrorMessage(err));
+    }
+  },
+);
+
+// the dropdown needs EVERY manager, whichever page of users is showing
+export const fetchManagers = createAsyncThunk(
+  "users/fetchManagers",
   async (_, { rejectWithValue }) => {
     try {
-      const data = await getUsers();
-      return data.users;
+      const data = await getManagerList();
+      return data.managers;
     } catch (err) {
       return rejectWithValue(getErrorMessage(err));
     }
-  }
+  },
 );
 
-// every change below does the same three things: call the server, reload the list, return the message
+// every change does: call the server, reload the SAME page with the SAME filters, return the message
 const makeUserAction = (name, request) =>
-  createAsyncThunk(`users/${name}`, async (arg, { dispatch, rejectWithValue }) => {
-    try {
-      const data = await request(arg);
-      dispatch(fetchUsers());
-      return data.message;
-    } catch (err) {
-      return rejectWithValue(getErrorMessage(err));
-    }
-  });
+  createAsyncThunk(
+    `users/${name}`,
+    async (arg, { dispatch, getState, rejectWithValue }) => {
+      try {
+        const data = await request(arg);
+        dispatch(fetchUsers(getState().users.query));
+        dispatch(fetchManagers());
+        return data.message;
+      } catch (err) {
+        return rejectWithValue(getErrorMessage(err));
+      }
+    },
+  );
 
 export const changeUserRole = makeUserAction("changeUserRole", ({ id, role }) =>
-  updateUserRole(id, role)
+  updateUserRole(id, role),
 );
-export const assignManager = makeUserAction("assignManager", ({ id, managerId }) =>
-  assignUserManager(id, managerId)
+export const assignManager = makeUserAction(
+  "assignManager",
+  ({ id, managerId }) => assignUserManager(id, managerId),
 );
 export const saveSalary = makeUserAction("saveSalary", ({ id, baseSalary }) =>
-  setUserSalary(id, baseSalary)
+  setUserSalary(id, baseSalary),
+);
+
+export const saveLeaveQuota = makeUserAction(
+  "saveLeaveQuota",
+  ({ id, leaveQuota }) => setUserLeaveQuota(id, leaveQuota),
 );
 
 const initialState = {
   users: [],
+  pagination: null,
+  query: { page: 1, limit: 10, search: "", role: "" }, // the last request we made
+  latestRequestId: null,
+  managers: [],
   loading: false,
   error: null,
   updatingId: null,
@@ -60,17 +90,27 @@ const userSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
-      .addCase(fetchUsers.pending, (state) => {
+      .addCase(fetchUsers.pending, (state, action) => {
         state.loading = true;
         state.error = null;
+        state.query = action.meta.arg; // remember what was asked
+        state.latestRequestId = action.meta.requestId;
       })
       .addCase(fetchUsers.fulfilled, (state, action) => {
+        // a slow reply to an OLD request must not overwrite a newer one
+        if (state.latestRequestId !== action.meta.requestId) return;
         state.loading = false;
-        state.users = action.payload;
+        state.users = action.payload.users;
+        state.pagination = action.payload.pagination;
       })
       .addCase(fetchUsers.rejected, (state, action) => {
+        if (state.latestRequestId !== action.meta.requestId) return;
         state.loading = false;
         state.error = action.payload;
+      })
+
+      .addCase(fetchManagers.fulfilled, (state, action) => {
+        state.managers = action.payload;
       });
 
     // role and manager changes share one page-level error box
@@ -90,16 +130,18 @@ const userSlice = createSlice({
     });
 
     // salary has its own pop-up, which shows its own error, so no actionError here
-    builder
-      .addCase(saveSalary.pending, (state, action) => {
-        state.updatingId = action.meta.arg.id;
-      })
-      .addCase(saveSalary.fulfilled, (state) => {
-        state.updatingId = null;
-      })
-      .addCase(saveSalary.rejected, (state) => {
-        state.updatingId = null;
-      });
+    [saveSalary, saveLeaveQuota].forEach((thunk) => {
+      builder
+        .addCase(thunk.pending, (state, action) => {
+          state.updatingId = action.meta.arg.id;
+        })
+        .addCase(thunk.fulfilled, (state) => {
+          state.updatingId = null;
+        })
+        .addCase(thunk.rejected, (state) => {
+          state.updatingId = null;
+        });
+    });
 
     builder
       .addCase(logout.fulfilled, () => initialState)

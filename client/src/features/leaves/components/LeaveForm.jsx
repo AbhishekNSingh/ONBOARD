@@ -1,16 +1,17 @@
 import { useEffect, useState } from "react";
 import { useLeaves } from "../hooks/useLeaves";
+import { useAuth } from "../../auth/hooks/useAuth";
 import Card from "../../shared/components/Card";
 import Input from "../../shared/components/Input";
 import Textarea from "../../shared/components/Textarea";
 import Button from "../../shared/components/Button";
-import { todayString } from "../../shared/utils/format";
-import { useAuth } from "../../auth/hooks/useAuth";
+import { todayString, daysBetween } from "../../shared/utils/format";
 
 const LeaveForm = ({ onSuccess, onCancel }) => {
-  const { submitting, submitError, requestLeave, resetSubmitError } = useLeaves();
+  const { submitting, submitError, requestLeave, resetSubmitError, balance } = useLeaves();
   const { user } = useAuth();
   const reviewer = user?.role === "manager" ? "An admin" : "Your manager";
+
   const [form, setForm] = useState({ fromDate: "", toDate: "", reason: "" });
   const [fieldError, setFieldError] = useState("");
 
@@ -18,6 +19,19 @@ const LeaveForm = ({ onSuccess, onCancel }) => {
   useEffect(() => {
     resetSubmitError();
   }, [resetSubmitError]);
+
+  // how many days this request would use
+  const requested =
+    form.fromDate && form.toDate && form.toDate >= form.fromDate
+      ? daysBetween(form.fromDate, form.toDate)
+      : 0;
+
+  // the browser can only compare when the whole leave sits inside the balance year
+  const sameYear =
+    balance &&
+    form.fromDate.slice(0, 4) === String(balance.year) &&
+    form.toDate.slice(0, 4) === String(balance.year);
+  const overBalance = Boolean(sameYear && requested > balance.available);
 
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -30,6 +44,12 @@ const LeaveForm = ({ onSuccess, onCancel }) => {
     // checks the browser can do before bothering the server
     if (form.toDate < form.fromDate) {
       setFieldError("End date can't be before the start date");
+      return;
+    }
+    if (overBalance) {
+      setFieldError(
+        `This needs ${requested} days, but you have ${balance.available} left in ${balance.year}`
+      );
       return;
     }
 
@@ -76,6 +96,13 @@ const LeaveForm = ({ onSuccess, onCancel }) => {
             required
           />
         </div>
+
+        {requested > 0 && (
+          <p className={`text-sm ${overBalance ? "text-bad" : "text-ink-muted"}`} role="status">
+            This request uses {requested} day{requested === 1 ? "" : "s"}
+            {sameYear ? `, and you have ${balance.available} left in ${balance.year}.` : "."}
+          </p>
+        )}
 
         <Textarea
           id="leave-reason"

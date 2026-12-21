@@ -58,7 +58,6 @@ app.use("/api/performances",performanceRouter);
 app.use("/api/dashboard",dashboardRouter);
 
 
-
 app.use((err, req, res, next) => {
   console.log(err);
   res.status(500).json({ message: "Server error" });

@@ -1,15 +1,22 @@
 import { useEffect } from "react";
 import { Check, X } from "lucide-react";
 import { useLeaves } from "../hooks/useLeaves";
+import { useListQuery } from "../../shared/hooks/useListQuery";
 import PageHeader from "../../shared/components/PageHeader";
 import Table from "../../shared/components/Table";
 import Button from "../../shared/components/Button";
+import Pagination from "../../shared/components/Pagination";
 import ErrorMessage from "../../shared/components/ErrorMessage";
 import { formatDate, daysBetween } from "../../shared/utils/format";
+import Badge from "../../shared/components/Badge";
+
+
+const PAGE_SIZE = 10;
 
 const LeaveInbox = ({ title, subtitle }) => {
   const {
     pendingLeaves,
+    pendingPagination,
     pendingLoading,
     pendingError,
     decidingId,
@@ -19,14 +26,20 @@ const LeaveInbox = ({ title, subtitle }) => {
     resetDecideError,
   } = useLeaves();
 
+  const { query, setPage } = useListQuery({}, pendingPagination);
+
   useEffect(() => {
     resetDecideError();
-    loadPendingLeaves();
-  }, [loadPendingLeaves, resetDecideError]);
+  }, [resetDecideError]);
 
+  useEffect(() => {
+    loadPendingLeaves({ ...query, limit: PAGE_SIZE });
+  }, [loadPendingLeaves, query]);
+
+  // clear the old message, then reload, so the click visibly does something
   const retry = () => {
     resetDecideError();
-    loadPendingLeaves();
+    loadPendingLeaves({ ...query, limit: PAGE_SIZE });
   };
 
   const columns = [
@@ -54,6 +67,28 @@ const LeaveInbox = ({ title, subtitle }) => {
       key: "days",
       header: "Days",
       render: (leave) => daysBetween(leave.fromDate, leave.toDate),
+    },
+    {
+      key: "balance",
+      header: "Balance",
+      render: (leave) => {
+        if (!leave.balance) return "—";
+        const { year, quota, remaining } = leave.balance;
+
+        // days this request uses in the year it starts
+        const yearEnd = `${year}-12-31`;
+        const needed = daysBetween(leave.fromDate, leave.toDate < yearEnd ? leave.toDate : yearEnd);
+        const over = needed > remaining;
+
+        return (
+          <div className="flex flex-col items-start gap-1">
+            <span className={over ? "text-bad" : "text-ink"}>
+              {remaining} of {quota} left ({year})
+            </span>
+            {over && <Badge tone="danger">Over quota</Badge>}
+          </div>
+        );
+      },
     },
     { key: "reason", header: "Reason", className: "min-w-[180px]" },
     {
@@ -95,7 +130,7 @@ const LeaveInbox = ({ title, subtitle }) => {
     <div className="flex flex-col gap-6">
       <PageHeader title={title} subtitle={subtitle} />
 
-      { pendingError && <ErrorMessage message={pendingError} onRetry={loadPendingLeaves} />}
+      {pendingError && <ErrorMessage message={pendingError} onRetry={retry} />}
       {decideError && <ErrorMessage message={decideError} onRetry={retry} />}
 
       <Table
@@ -103,6 +138,12 @@ const LeaveInbox = ({ title, subtitle }) => {
         rows={pendingLeaves}
         loading={pendingLoading && pendingLeaves.length === 0}
         emptyMessage="You're all caught up. No requests are waiting."
+      />
+
+      <Pagination
+        pagination={pendingPagination}
+        onPageChange={setPage}
+        loading={pendingLoading}
       />
     </div>
   );

@@ -7,57 +7,72 @@ import {
   fetchPendingLeaves,
   decideLeave,
   clearDecideError,
+  fetchLeaveBalance,
 } from "../state/leave.slice";
 
 export const useLeaves = () => {
   const dispatch = useDispatch();
   const {
     myLeaves,
+    myPagination,
     loading,
     error,
     submitting,
     submitError,
     pendingLeaves,
+    pendingPagination,
     pendingLoading,
     pendingError,
     decidingId,
     decideError,
+    balance,
+    balanceLoading,
+    balanceError,
   } = useSelector((state) => state.leaves);
 
-  const loadMyLeaves = useCallback(() => dispatch(fetchMyLeaves()), [dispatch]);
+  const loadMyLeaves = useCallback(
+    (params) => dispatch(fetchMyLeaves(params)),
+    [dispatch],
+  );
 
   const requestLeave = useCallback(
     (leaveData) => dispatch(submitLeave(leaveData)).unwrap(),
-    [dispatch]
+    [dispatch],
   );
 
   const loadPendingLeaves = useCallback(
-    () => dispatch(fetchPendingLeaves()),
-    [dispatch]
+    (params) => dispatch(fetchPendingLeaves(params)),
+    [dispatch],
   );
 
   const decide = useCallback(
     (id, status) => dispatch(decideLeave({ id, status })),
-    [dispatch]
+    [dispatch],
+  );
+
+  const loadBalance = useCallback(
+    (year) => dispatch(fetchLeaveBalance(year)),
+    [dispatch],
   );
 
   const resetSubmitError = useCallback(
     () => dispatch(clearSubmitError()),
-    [dispatch]
+    [dispatch],
   );
-
   const resetDecideError = useCallback(
     () => dispatch(clearDecideError()),
-    [dispatch]
+    [dispatch],
   );
 
   return {
     myLeaves,
+    myPagination,
     loading,
     error,
     submitting,
     submitError,
     pendingLeaves,
+    pendingPagination,
     pendingLoading,
     pendingError,
     decidingId,
@@ -68,5 +83,9 @@ export const useLeaves = () => {
     decide,
     resetSubmitError,
     resetDecideError,
+    balance,
+    balanceLoading,
+    balanceError,
+    loadBalance,
   };
 };

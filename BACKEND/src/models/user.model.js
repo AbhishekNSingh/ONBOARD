@@ -23,6 +23,7 @@ const userSchema = new mongoose.Schema(
     },
     manager: { type: mongoose.Schema.Types.ObjectId, ref: "user" },
     baseSalary: { type: Number, default: 0 },
+    leaveQuota: { type: Number, default: 12, min: 0, max: 365 },
   },
   { timestamps: true }
 );

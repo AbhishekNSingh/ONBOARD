@@ -1,24 +1,85 @@
 import userModel from "../models/user.model.js";
 import leaveModel from "../models/leave.model.js";
 import mongoose from "mongoose";
+import {
+  parsePagination,
+  buildPagination,
+  escapeRegex,
+  cleanSearch,
+} from "../utils/pagination.js";
+
+
 
 export const getAllUsers = async (req, res) => {
   try {
-    const users = await userModel
-      .find()
-      .select("-password")
-      .populate("manager", "name email")
-      .sort({ createdAt: -1 });
+    const { page, limit, skip } = parsePagination(req.query);
+    const search = cleanSearch(req.query.search);
+    const { role } = req.query;
+
+    // start with "match everything", then narrow it down
+    const filter = {};
+
+    if (role !== undefined && role !== "") {
+      if (!["admin", "manager", "employee"].includes(role)) {
+        return res.status(400).json({ message: "Invalid role filter" });
+      }
+      filter.role = role;
+    }
+
+    if (search) {
+      // "i" means ignore capitals, and the text is escaped first
+      const pattern = new RegExp(escapeRegex(search), "i");
+      filter.$or = [{ name: pattern }, { email: pattern }];
+    }
+
+    // fetch one page of rows, and count every match, at the same time
+    const [users, total] = await Promise.all([
+      userModel
+        .find(filter)
+        .select("-password")
+        .populate("manager", "name email")
+        .sort({ createdAt: -1, _id: -1 })
+        .skip(skip)
+        .limit(limit),
+      userModel.countDocuments(filter),
+    ]);
+
     res.json({
       message: "Users fetched successfully",
       success: true,
       users,
+      pagination: buildPagination(total, page, limit),
     });
   } catch (err) {
     console.log(err);
     res.status(500).json({ message: "Server error" });
   }
 };
+
+export const getManagers = async(req,res) => {
+  try {
+    const managers = await userModel
+      .find({role:"manager"})
+      .select("name email")
+      .sort({ name: 1 });
+
+    res.json({
+      message: "Managers fetched successfully",
+      success: true,
+      managers,
+    });
+
+    
+  } catch (err) {
+    console.log(err);
+    res.status(500).json({ message: "Server error" });
+  }
+}
+
+
+
+
+
 
 export const updateUserRole = async (req, res) => {
   try {
@@ -68,8 +129,8 @@ export const assignManager = async (req, res) => {
   try {
     const { managerId } = req.body;
     if (!mongoose.isValidObjectId(managerId)) {
-          return res.status(400).json({ message: "Invalid employee id" });
-        }
+      return res.status(400).json({ message: "Invalid employee id" });
+    }
 
     const employee = await userModel.findById(req.params.id);
     if (!employee || employee.role !== "employee") {
@@ -140,6 +201,8 @@ export const setBaseSalary = async (req, res) => {
     res.status(500).json({ message: "Server error" });
   }
 };
+
+
 export const removeManager = async (req, res) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) {
@@ -160,6 +223,41 @@ export const removeManager = async (req, res) => {
 
     return res.status(200).json({
       message: `${employee.name} no longer has a manager`,
+      success: true,
+    });
+  } catch (err) {
+    console.log(err);
+    return res.status(500).json({ message: "Server error" });
+  }
+};
+
+
+export const setLeaveQuota = async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: "Invalid id" });
+    }
+
+    const { leaveQuota } = req.body;
+    if (!Number.isInteger(leaveQuota) || leaveQuota < 0 || leaveQuota > 365) {
+      return res
+        .status(400)
+        .json({ message: "Leave quota must be a whole number from 0 to 365" });
+    }
+
+    const user = await userModel.findById(req.params.id);
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
+    }
+    if (user.role === "admin") {
+      return res.status(400).json({ message: "Admins don't request leave" });
+    }
+
+    user.leaveQuota = leaveQuota;
+    await user.save();
+
+    return res.status(200).json({
+      message: `${user.name} now has ${leaveQuota} leave days a year`,
       success: true,
     });
   } catch (err) {
