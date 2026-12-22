@@ -7,6 +7,8 @@ import userReducer from "../features/users/state/user.slice";
 import attendanceReducer from "../features/attendance/state/attendance.slice";
 import performanceReducer from "../features/performance/state/performance.slice";
 import payrollReducer from "../features/payroll/state/payroll.slice";
+import notificationReducer from "../features/notifications/state/notification.slice";
+
 
 export const store = configureStore({
   reducer: {
@@ -18,5 +20,6 @@ export const store = configureStore({
     attendance: attendanceReducer,
     performance: performanceReducer,
     payroll: payrollReducer,
+    notifications: notificationReducer,
   },
 });

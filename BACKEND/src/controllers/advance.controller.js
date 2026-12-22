@@ -1,8 +1,7 @@
 import advanceModel from "../models/advance.model.js";
 import userModel from "../models/user.model.js";
 import mongoose from "mongoose";
-
-
+import { notify, rupees } from "../utils/notify.js";
 
 export const giveAdvance = async (req, res) => {
   try {
@@ -56,6 +55,14 @@ export const giveAdvance = async (req, res) => {
       reason: typeof reason === "string" ? reason.trim() : undefined,
       month,
     });
+
+    await notify(employee._id, {
+      type: "advance",
+      title: "Advance recorded",
+      message: `${req.user.name} recorded an advance of ${rupees(amount)}, deducted from ${month}.`,
+      link: "/employee/salary",
+    });
+    
     return res.status(201).json({
       message: "Advance recorded successfully",
       success: true,
@@ -82,20 +89,17 @@ export const getMyAdvances = async (req, res) => {
     }
 
     const advances = await advanceModel
-        .find(filter)
-        .populate("givenBy","name")
-        .sort({createdAt : -1})
-
+      .find(filter)
+      .populate("givenBy", "name")
+      .sort({ createdAt: -1 });
 
     return res.status(200).json({
-        message:"advance fetched successfully",
-        success:true,
-        advances
-    })
-
+      message: "advance fetched successfully",
+      success: true,
+      advances,
+    });
   } catch (error) {
     console.log(error);
-    return res.status(500).json({      message: "Server error",
-    });
+    return res.status(500).json({ message: "Server error" });
   }
 };

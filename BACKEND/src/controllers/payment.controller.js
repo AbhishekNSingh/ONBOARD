@@ -5,6 +5,7 @@ import { config } from "../config/config.js";
 import userModel from "../models/user.model.js";
 import paymentModel from "../models/payment.model.js";
 import { getSalarySummary } from "./salary.controller.js";
+import { notify, rupees } from "../utils/notify.js";
 
 export const makePayment = async (req, res) => {
   try {
@@ -58,6 +59,13 @@ export const makePayment = async (req, res) => {
       month,
       status: "paid", // Stage 1: no gateway yet
       note: typeof note === "string" ? note.trim() : undefined,
+    });
+
+    await notify(employee._id, {
+      type: "payment",
+      title: "Payment received",
+      message: `${req.user.name} recorded a payment of ${rupees(amount)} for ${month}.`,
+      link: "/employee/salary",
     });
 
     return res.status(201).json({
@@ -171,7 +179,6 @@ export const getEmployeePayments = async (req, res) => {
   }
 };
 
-
 // Step 1: check the payment is allowed, create a Razorpay order, save it as "pending"
 export const createPaymentOrder = async (req, res) => {
   try {
@@ -182,7 +189,9 @@ export const createPaymentOrder = async (req, res) => {
       return res.status(400).json({ message: "Invalid employee id" });
     }
     if (!Number.isFinite(amount) || amount <= 0) {
-      return res.status(400).json({ message: "Amount must be a number greater than zero" });
+      return res
+        .status(400)
+        .json({ message: "Amount must be a number greater than zero" });
     }
     if (typeof month !== "string" || !/^\d{4}-\d{2}$/.test(month)) {
       return res.status(400).json({ message: "Month must be YYYY-MM" });
@@ -196,14 +205,20 @@ export const createPaymentOrder = async (req, res) => {
     if (!employee || employee.role !== "employee") {
       return res.status(404).json({ message: "Employee not found" });
     }
-    if (!employee.manager || employee.manager.toString() !== req.user._id.toString()) {
-      return res.status(403).json({ message: "This employee does not report to you" });
+    if (
+      !employee.manager ||
+      employee.manager.toString() !== req.user._id.toString()
+    ) {
+      return res
+        .status(403)
+        .json({ message: "This employee does not report to you" });
     }
 
     const summary = await getSalarySummary(employee, month);
     if (amount > summary.due) {
       return res.status(400).json({
-        message: "Amount is more than the due. Record a bonus or advance first.",
+        message:
+          "Amount is more than the due. Record a bonus or advance first.",
       });
     }
 
@@ -235,12 +250,16 @@ export const createPaymentOrder = async (req, res) => {
     });
   } catch (error) {
     if (error.message === "SALARY_NOT_SET") {
-      return res.status(400).json({ message: "Salary not set for this employee" });
+      return res
+        .status(400)
+        .json({ message: "Salary not set for this employee" });
     }
     console.log(error);
     // Razorpay's own errors carry a statusCode
     if (error.statusCode) {
-      return res.status(502).json({ message: "Couldn't start the payment. Try again." });
+      return res
+        .status(502)
+        .json({ message: "Couldn't start the payment. Try again." });
     }
     return res.status(500).json({ message: "Server error" });
   }
@@ -249,11 +268,12 @@ export const createPaymentOrder = async (req, res) => {
 // Step 2: check the proof the Razorpay window sent back, then mark the payment "paid"
 export const verifyPayment = async (req, res) => {
   try {
-    const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body;
+    const { razorpay_order_id, razorpay_payment_id, razorpay_signature } =
+      req.body;
 
     if (
       [razorpay_order_id, razorpay_payment_id, razorpay_signature].some(
-        (value) => typeof value !== "string" || !value
+        (value) => typeof value !== "string" || !value,
       )
     ) {
       return res.status(400).json({ message: "Missing payment details" });
@@ -269,10 +289,14 @@ export const verifyPayment = async (req, res) => {
     }
 
     if (payment.status === "paid") {
-      return res.status(200).json({ message: "Payment already recorded", success: true });
+      return res
+        .status(200)
+        .json({ message: "Payment already recorded", success: true });
     }
     if (payment.status !== "pending") {
-      return res.status(400).json({ message: "This payment is no longer open" });
+      return res
+        .status(400)
+        .json({ message: "This payment is no longer open" });
     }
 
     // recompute the signature with our secret and compare
@@ -283,7 +307,10 @@ export const verifyPayment = async (req, res) => {
 
     const valid =
       expected.length === razorpay_signature.length &&
-      crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(razorpay_signature));
+      crypto.timingSafeEqual(
+        Buffer.from(expected),
+        Buffer.from(razorpay_signature),
+      );
 
     if (!valid) {
       payment.status = "failed";
@@ -306,6 +333,13 @@ export const verifyPayment = async (req, res) => {
     payment.status = "paid";
     payment.razorpayPaymentId = razorpay_payment_id;
     await payment.save();
+
+    await notify(payment.employee, {
+      type: "payment",
+      title: "Payment received",
+      message: `${req.user.name} paid you ${rupees(payment.amount)} for ${payment.month}.`,
+      link: "/employee/salary",
+    });
 
     return res.status(200).json({
       message: "Payment successful",
@@ -330,11 +364,17 @@ export const cancelPaymentOrder = async (req, res) => {
     }
 
     await paymentModel.updateOne(
-      { razorpayOrderId: razorpay_order_id, paidBy: req.user._id, status: "pending" },
-      { status: "failed" }
+      {
+        razorpayOrderId: razorpay_order_id,
+        paidBy: req.user._id,
+        status: "pending",
+      },
+      { status: "failed" },
     );
 
-    return res.status(200).json({ message: "Payment cancelled", success: true });
+    return res
+      .status(200)
+      .json({ message: "Payment cancelled", success: true });
   } catch (error) {
     console.log(error);
     return res.status(500).json({ message: "Server error" });

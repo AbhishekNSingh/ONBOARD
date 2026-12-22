@@ -19,6 +19,7 @@ import salaryRouter from "./routes/salary.routes.js"
 import paymentRouter from "./routes/payment.routes.js"
 import performanceRouter from "./routes/performance.routes.js"
 import dashboardRouter from "./routes/dashboard.routes.js"
+import notificationRouter from "./routes/notification.routes.js";
 
 // ------ default middlewares --------
 const app = express();
@@ -56,6 +57,7 @@ app.use("/api/salaries",salaryRouter)
 app.use("/api/payments",paymentRouter);
 app.use("/api/performances",performanceRouter);
 app.use("/api/dashboard",dashboardRouter);
+app.use("/api/notifications", notificationRouter);
 
 
 app.use((err, req, res, next) => {

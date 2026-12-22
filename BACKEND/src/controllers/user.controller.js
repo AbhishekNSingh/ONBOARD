@@ -8,7 +8,7 @@ import {
   cleanSearch,
 } from "../utils/pagination.js";
 
-
+import { notify } from "../utils/notify.js";
 
 export const getAllUsers = async (req, res) => {
   try {
@@ -56,10 +56,10 @@ export const getAllUsers = async (req, res) => {
   }
 };
 
-export const getManagers = async(req,res) => {
+export const getManagers = async (req, res) => {
   try {
     const managers = await userModel
-      .find({role:"manager"})
+      .find({ role: "manager" })
       .select("name email")
       .sort({ name: 1 });
 
@@ -68,18 +68,11 @@ export const getManagers = async(req,res) => {
       success: true,
       managers,
     });
-
-    
   } catch (err) {
     console.log(err);
     res.status(500).json({ message: "Server error" });
   }
-}
-
-
-
-
-
+};
 
 export const updateUserRole = async (req, res) => {
   try {
@@ -115,6 +108,11 @@ export const updateUserRole = async (req, res) => {
     if (role !== "employee") user.manager = undefined;
 
     await user.save();
+    await notify(user._id, {
+      type: "role",
+      title: "Your role changed",
+      message: `${req.user.name} changed your role to ${role}. Refresh the page to see your new menu.`,
+    });
     return res.status(200).json({
       message: `${user.name} is now a ${role}`,
       user: { id: user._id, name: user.name, role: user.role },
@@ -150,6 +148,17 @@ export const assignManager = async (req, res) => {
       { requester: employee._id, status: "pending", approverRole: "manager" },
       { manager: manager._id },
     );
+    await notify(employee._id, {
+      type: "team",
+      title: "You have a new manager",
+      message: `You now report to ${manager.name}.`,
+    });
+    await notify(manager._id, {
+      type: "team",
+      title: "New team member",
+      message: `${employee.name} joined your team.`,
+      link: "/manager/team",
+    });
 
     return res
       .status(200)
@@ -202,7 +211,6 @@ export const setBaseSalary = async (req, res) => {
   }
 };
 
-
 export const removeManager = async (req, res) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) {
@@ -230,7 +238,6 @@ export const removeManager = async (req, res) => {
     return res.status(500).json({ message: "Server error" });
   }
 };
-
 
 export const setLeaveQuota = async (req, res) => {
   try {

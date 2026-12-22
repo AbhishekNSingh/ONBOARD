@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import userModel from "../models/user.model.js";
 import performanceModel from "../models/performance.model.js";
+import { notify } from "../utils/notify.js";
 
 export const giveRemarks = async (req, res) => {
   try {
@@ -54,6 +55,13 @@ export const giveRemarks = async (req, res) => {
       month,
     });
 
+    await notify(employee._id, {
+      type: "rating",
+      title: "New performance rating",
+      message: `${req.user.name} rated you ${rating} / 5 for ${month}.`,
+      link: "/employee/performance",
+    });
+
     return res.status(201).json({
       message: "performance given successfully",
       success: true,
@@ -61,11 +69,9 @@ export const giveRemarks = async (req, res) => {
     });
   } catch (error) {
     if (error.code === 11000) {
-      return res
-        .status(400)
-        .json({
-          message: "You have already rated this employee for this month",
-        });
+      return res.status(400).json({
+        message: "You have already rated this employee for this month",
+      });
     }
     console.log(error);
     return res.status(500).json({
@@ -80,7 +86,6 @@ export const getMyPerformance = async (req, res) => {
     const { month } = req.query;
 
     if (month) {
-      
       if (typeof month !== "string" || !/^\d{4}-\d{2}$/.test(month)) {
         return res.status(400).json({
           message: "Month must be YYYY-MM",

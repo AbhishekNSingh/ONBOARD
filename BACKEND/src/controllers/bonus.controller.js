@@ -1,6 +1,7 @@
 import bonusModel from "../models/bonus.model.js";
 import userModel from "../models/user.model.js";
 import mongoose from "mongoose";
+import { notify, rupees } from "../utils/notify.js";
 
 export const giveBonus = async (req, res) => {
   try {
@@ -51,6 +52,13 @@ export const giveBonus = async (req, res) => {
       amount,
       reason: reason.trim(),
       month,
+    });
+
+    await notify(employee._id, {
+      type: "bonus",
+      title: "You received a bonus",
+      message: `${req.user.name} gave you a bonus of ${rupees(amount)} for ${month}: ${reason.trim()}`,
+      link: "/employee/salary",
     });
 
     return res.status(201).json({

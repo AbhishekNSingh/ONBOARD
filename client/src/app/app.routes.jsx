@@ -23,6 +23,9 @@ import ManagerPerformance from "../features/performance/pages/ManagerPerformance
 import EmployeeSalary from "../features/payroll/pages/EmployeeSalary";
 import ManagerPayroll from "../features/payroll/pages/ManagerPayroll";
 
+
+import NotificationsPage from "../features/notifications/pages/NotificationsPage";
+
 export const router = createBrowserRouter([
   { path: "/", element: <Navigate to="/login" replace /> },
   { path: "/login", element: <Login /> },
@@ -39,6 +42,7 @@ export const router = createBrowserRouter([
           { path: "/employee/leaves", element: <LeavesPage /> },
           { path: "/employee/salary", element: <EmployeeSalary /> },
           { path: "/employee/performance", element: <EmployeePerformance /> },
+          { path: "/employee/notifications", element: <NotificationsPage /> },
         ],
       },
     ],
@@ -61,6 +65,7 @@ export const router = createBrowserRouter([
           { path: "/manager/my-leaves", element: <LeavesPage /> },
           { path: "/manager/payroll", element: <ManagerPayroll /> },
           { path: "/manager/performance", element: <ManagerPerformance /> },
+          { path: "/manager/notifications", element: <NotificationsPage /> },
         ],
       },
     ],
@@ -78,6 +83,7 @@ export const router = createBrowserRouter([
             path: "/admin/leaves",
             element: <LeaveInbox title="Leave requests" subtitle="Requests from managers" />,
           },
+          { path: "/admin/notifications", element: <NotificationsPage /> },
         ],
       },
     ],
