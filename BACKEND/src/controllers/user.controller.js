@@ -1,6 +1,7 @@
 import userModel from "../models/user.model.js";
 import leaveModel from "../models/leave.model.js";
 import mongoose from "mongoose";
+import { audit } from "../utils/audit.js";
 import {
   parsePagination,
   buildPagination,
@@ -96,6 +97,7 @@ export const updateUserRole = async (req, res) => {
     if (!user) {
       return res.status(404).json({ message: "User not found" });
     }
+    const previousRole = user.role;
 
     if (user.role === "manager" && role !== "manager") {
       await userModel.updateMany(
@@ -108,6 +110,13 @@ export const updateUserRole = async (req, res) => {
     if (role !== "employee") user.manager = undefined;
 
     await user.save();
+    await audit(req, {
+      action: "user.role_changed",
+      target: user,
+      summary: `${req.user.name} changed ${user.name}'s role from ${previousRole} to ${role}`,
+      before: { role: previousRole },
+      after: { role },
+    });
     await notify(user._id, {
       type: "role",
       title: "Your role changed",
@@ -143,7 +152,19 @@ export const assignManager = async (req, res) => {
     }
 
     employee.manager = manager._id;
+    const previousManager = employee.manager
+      ? await userModel.findById(employee.manager).select("name")
+      : null;
     await employee.save();
+    await audit(req, {
+      action: "user.manager_assigned",
+      target: employee,
+      summary: previousManager
+        ? `${req.user.name} moved ${employee.name} from ${previousManager.name} to ${manager.name}`
+        : `${req.user.name} assigned ${employee.name} to ${manager.name}`,
+      before: { manager: previousManager?.name ?? null },
+      after: { manager: manager.name },
+    });
     await leaveModel.updateMany(
       { requester: employee._id, status: "pending", approverRole: "manager" },
       { manager: manager._id },
@@ -194,8 +215,16 @@ export const setBaseSalary = async (req, res) => {
       });
     }
 
+    const previousSalary = user.baseSalary;
     user.baseSalary = baseSalary;
     await user.save();
+    await audit(req, {
+      action: "user.salary_set",
+      target: user,
+      summary: `${req.user.name} set ${user.name}'s salary to ₹${baseSalary.toLocaleString("en-IN")}`,
+      before: { baseSalary: previousSalary },
+      after: { baseSalary },
+    });
     return res.status(200).json({
       message: "user baseSalary is updated successfully",
       success: true,
@@ -261,7 +290,15 @@ export const setLeaveQuota = async (req, res) => {
     }
 
     user.leaveQuota = leaveQuota;
+    const previousQuota = user.leaveQuota ?? 12;
     await user.save();
+    await audit(req, {
+      action: "user.leave_quota_set",
+      target: user,
+      summary: `${req.user.name} set ${user.name}'s leave quota to ${leaveQuota} days a year`,
+      before: { leaveQuota: previousQuota },
+      after: { leaveQuota },
+    });
 
     return res.status(200).json({
       message: `${user.name} now has ${leaveQuota} leave days a year`,

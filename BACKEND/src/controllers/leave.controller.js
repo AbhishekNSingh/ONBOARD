@@ -1,5 +1,6 @@
 import leaveModel from "../models/leave.model.js";
 import userModel from "../models/user.model.js";
+import { audit } from "../utils/audit.js";
 import { parsePagination, buildPagination } from "../utils/pagination.js";
 import {
   daysBetweenInclusive,
@@ -140,23 +141,18 @@ export const leaveDecision = async (req, res) => {
     }
 
     if (leave.approverRole === "manager") {
-      if (
-        !leave.manager ||
-        leave.manager.toString() !== req.user._id.toString()
-      ) {
-        return res
-          .status(403)
-          .json({ message: "You are not allowed to decide" });
+      if (!leave.manager || leave.manager.toString() !== req.user._id.toString()) {
+        return res.status(403).json({ message: "You are not allowed to decide" });
       }
     } else if (req.user.role !== "admin") {
       return res.status(403).json({ message: "You are not allowed to decide" });
     }
 
+    const requester = await userModel.findById(leave.requester).select("name leaveQuota");
+    const days = daysBetweenInclusive(leave.fromDate, leave.toDate);
+
     // approving uses up days, so check the balance again. It may have changed since the request was made
     if (status === "approved") {
-      const requester = await userModel
-        .findById(leave.requester)
-        .select("name leaveQuota");
       const quota = requester?.leaveQuota ?? DEFAULT_LEAVE_QUOTA;
 
       for (const year of yearsTouched(leave.fromDate, leave.toDate)) {
@@ -177,15 +173,19 @@ export const leaveDecision = async (req, res) => {
     leave.decidedBy = req.user._id;
     leave.decidedAt = new Date();
     await leave.save();
+
     await notify(leave.requester, {
       type: "leave_decided",
       title: `Leave ${status}`,
       message: `Your leave for ${leave.fromDate} to ${leave.toDate} was ${status} by ${req.user.name}.`,
-      // an employee's request goes to a manager, and a manager's goes to an admin
-      link:
-        leave.approverRole === "manager"
-          ? "/employee/leaves"
-          : "/manager/my-leaves",
+      link: leave.approverRole === "manager" ? "/employee/leaves" : "/manager/my-leaves",
+    });
+
+    await audit(req, {
+      action: `leave.${status}`,
+      target: requester ?? { _id: leave.requester },
+      summary: `${req.user.name} ${status} ${requester?.name ?? "a user"}'s leave (${leave.fromDate} to ${leave.toDate})`,
+      after: { status, fromDate: leave.fromDate, toDate: leave.toDate, days },
     });
 
     return res.status(200).json({

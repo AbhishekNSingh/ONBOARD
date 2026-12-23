@@ -20,6 +20,7 @@ import paymentRouter from "./routes/payment.routes.js"
 import performanceRouter from "./routes/performance.routes.js"
 import dashboardRouter from "./routes/dashboard.routes.js"
 import notificationRouter from "./routes/notification.routes.js";
+import auditRouter from "./routes/audit.routes.js";
 
 // ------ default middlewares --------
 const app = express();
@@ -58,6 +59,7 @@ app.use("/api/payments",paymentRouter);
 app.use("/api/performances",performanceRouter);
 app.use("/api/dashboard",dashboardRouter);
 app.use("/api/notifications", notificationRouter);
+app.use("/api/audit-logs", auditRouter);
 
 
 app.use((err, req, res, next) => {

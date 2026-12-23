@@ -1,6 +1,7 @@
 import bonusModel from "../models/bonus.model.js";
 import userModel from "../models/user.model.js";
 import mongoose from "mongoose";
+import { audit } from "../utils/audit.js";
 import { notify, rupees } from "../utils/notify.js";
 
 export const giveBonus = async (req, res) => {
@@ -60,7 +61,12 @@ export const giveBonus = async (req, res) => {
       message: `${req.user.name} gave you a bonus of ${rupees(amount)} for ${month}: ${reason.trim()}`,
       link: "/employee/salary",
     });
-
+    await audit(req, {
+      action: "bonus.given",
+      target: employee,
+      summary: `${req.user.name} gave ${employee.name} a bonus of ${rupees(amount)} for ${month}`,
+      after: { amount, month, reason: reason.trim() },
+    });
     return res.status(201).json({
       message: "Bonus given successfully",
       success: true,

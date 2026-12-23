@@ -6,6 +6,7 @@ import userModel from "../models/user.model.js";
 import paymentModel from "../models/payment.model.js";
 import { getSalarySummary } from "./salary.controller.js";
 import { notify, rupees } from "../utils/notify.js";
+import { audit } from "../utils/audit.js";
 
 export const makePayment = async (req, res) => {
   try {
@@ -66,6 +67,13 @@ export const makePayment = async (req, res) => {
       title: "Payment received",
       message: `${req.user.name} recorded a payment of ${rupees(amount)} for ${month}.`,
       link: "/employee/salary",
+    });
+
+    await audit(req, {
+      action: "payment.recorded",
+      target: employee,
+      summary: `${req.user.name} recorded an offline payment of ${rupees(amount)} to ${employee.name} for ${month}`,
+      after: { amount, month },
     });
 
     return res.status(201).json({
@@ -315,6 +323,12 @@ export const verifyPayment = async (req, res) => {
     if (!valid) {
       payment.status = "failed";
       await payment.save();
+      await audit(req, {
+        action: "payment.verification_failed",
+        target: { _id: payment.employee },
+        summary: `A payment of ${rupees(payment.amount)} for ${payment.month} failed signature verification (started by ${req.user.name})`,
+        after: { amount: payment.amount, month: payment.month },
+      });
       return res.status(400).json({ message: "Payment could not be verified" });
     }
 
@@ -333,6 +347,16 @@ export const verifyPayment = async (req, res) => {
     payment.status = "paid";
     payment.razorpayPaymentId = razorpay_payment_id;
     await payment.save();
+    await audit(req, {
+      action: "payment.paid",
+      target: employee,
+      summary: `${req.user.name} paid ${employee.name} ${rupees(payment.amount)} for ${payment.month} through Razorpay`,
+      after: {
+        amount: payment.amount,
+        month: payment.month,
+        razorpayPaymentId: razorpay_payment_id,
+      },
+    });
 
     await notify(payment.employee, {
       type: "payment",

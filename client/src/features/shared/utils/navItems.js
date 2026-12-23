@@ -7,6 +7,7 @@ import {
   Users,
   Inbox,
   UserCog,
+  ScrollText
 } from "lucide-react";
 
 export const navItems = {
@@ -30,5 +31,6 @@ export const navItems = {
     { label: "Dashboard", to: "/admin", icon: LayoutDashboard },
     { label: "Users", to: "/admin/users", icon: UserCog },
     { label: "Leave requests", to: "/admin/leaves", icon: Inbox },
+    { label: "Audit log", to: "/admin/audit-log", icon: ScrollText },
   ],
 };

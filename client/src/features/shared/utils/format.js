@@ -69,3 +69,15 @@ export const timeAgo = (iso) => {
 
   return formatISODate(iso);
 };
+
+// "2027-03-05T10:20:00Z" → "5 Mar 2027, 3:50 pm"
+export const formatDateTime = (iso) =>
+  iso
+    ? new Date(iso).toLocaleString("en-IN", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      })
+    : "";

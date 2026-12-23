@@ -25,6 +25,8 @@ import ManagerPayroll from "../features/payroll/pages/ManagerPayroll";
 
 
 import NotificationsPage from "../features/notifications/pages/NotificationsPage";
+import AuditLogPage from "../features/audit/pages/AuditLogPage";
+
 
 export const router = createBrowserRouter([
   { path: "/", element: <Navigate to="/login" replace /> },
@@ -83,6 +85,7 @@ export const router = createBrowserRouter([
             path: "/admin/leaves",
             element: <LeaveInbox title="Leave requests" subtitle="Requests from managers" />,
           },
+          { path: "/admin/audit-log", element: <AuditLogPage /> },
           { path: "/admin/notifications", element: <NotificationsPage /> },
         ],
       },

@@ -1,6 +1,7 @@
 import advanceModel from "../models/advance.model.js";
 import userModel from "../models/user.model.js";
 import mongoose from "mongoose";
+import { audit } from "../utils/audit.js";
 import { notify, rupees } from "../utils/notify.js";
 
 export const giveAdvance = async (req, res) => {
@@ -62,7 +63,14 @@ export const giveAdvance = async (req, res) => {
       message: `${req.user.name} recorded an advance of ${rupees(amount)}, deducted from ${month}.`,
       link: "/employee/salary",
     });
-    
+
+    await audit(req, {
+      action: "advance.recorded",
+      target: employee,
+      summary: `${req.user.name} recorded an advance of ${rupees(amount)} for ${employee.name}, deducted from ${month}`,
+      after: { amount, month },
+    });
+
     return res.status(201).json({
       message: "Advance recorded successfully",
       success: true,
